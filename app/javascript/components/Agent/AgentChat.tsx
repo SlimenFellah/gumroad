@@ -301,30 +301,27 @@ export const AgentChat = ({ greeting, suggestions }: Props) => {
             <div className="bg-filled rounded-2xl border px-4 py-2 text-muted">Thinking...</div>
           </div>
         ) : null}
-      </div>
-
-      {messages.length <= 1 ? (
-        <div className="flex flex-wrap gap-2">
-          {suggestions.map((suggestion) => (
-            <Button key={suggestion} size="sm" onClick={() => void send(suggestion)} disabled={isSending}>
-              {suggestion}
-            </Button>
-          ))}
-        </div>
-      ) : followUps.length > 0 ? (
-        // Follow-up prompts suggested after the latest reply, so the conversation has an obvious next
-        // step. Hidden while a turn is in flight so they don't compete with the streaming answer.
-        <div className="flex flex-col gap-2" aria-label="Suggested follow-ups">
-          <span className="text-sm text-muted">Keep going</span>
-          <div className="flex flex-wrap gap-2">
+        {/* Suggestion chips at the end of the message trail — starter prompts before the first
+            turn, follow-ups after each assistant reply. Rendered inside the scroll area so they
+            feel like a natural continuation of the conversation rather than a fixed UI zone. */}
+        {messages.length <= 1 && suggestions.length > 0 ? (
+          <div className="flex flex-wrap gap-2" aria-label="Suggested follow-ups">
+            {suggestions.map((suggestion) => (
+              <Button key={suggestion} size="sm" onClick={() => void send(suggestion)} disabled={isSending}>
+                {suggestion}
+              </Button>
+            ))}
+          </div>
+        ) : followUps.length > 0 ? (
+          <div className="flex flex-wrap gap-2" aria-label="Suggested follow-ups">
             {followUps.map((suggestion) => (
               <Button key={suggestion} size="sm" onClick={() => void send(suggestion)} disabled={isSending}>
                 {suggestion}
               </Button>
             ))}
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       <form
         className="flex flex-col gap-1 rounded border border-border bg-background p-2 focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-accent"

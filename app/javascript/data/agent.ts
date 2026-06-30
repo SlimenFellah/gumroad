@@ -21,7 +21,13 @@ export type ProposedAction = {
 };
 
 type SendMessageResponse =
-  | { success: true; reply: string; proposed_action: ProposedAction | null; objects?: DisplayObject[] }
+  | {
+      success: true;
+      reply: string;
+      proposed_action: ProposedAction | null;
+      objects?: DisplayObject[];
+      suggestions?: string[];
+    }
   | { success: false; error: string };
 
 type ExecuteActionResponse = { success: boolean; message: string; object?: DisplayObject | null };
@@ -40,7 +46,12 @@ export type DisplayObject = {
 
 export const sendAgentMessage = async (
   messages: ChatMessage[],
-): Promise<{ reply: string; proposedAction: ProposedAction | null; objects: DisplayObject[] }> => {
+): Promise<{
+  reply: string;
+  proposedAction: ProposedAction | null;
+  objects: DisplayObject[];
+  suggestions: string[];
+}> => {
   const response = await request({
     method: "POST",
     accept: "json",
@@ -49,7 +60,12 @@ export const sendAgentMessage = async (
   });
   const json = typia.assert<SendMessageResponse>(await response.json());
   if (!json.success) throw new ResponseError(json.error);
-  return { reply: json.reply, proposedAction: json.proposed_action, objects: json.objects ?? [] };
+  return {
+    reply: json.reply,
+    proposedAction: json.proposed_action,
+    objects: json.objects ?? [],
+    suggestions: json.suggestions ?? [],
+  };
 };
 
 export const executeAgentAction = async (

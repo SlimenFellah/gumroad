@@ -30,12 +30,19 @@ describe Api::Internal::AgentMessagesController do
         allow(service_double).to receive(:respond).and_return(
           reply: "You have 3 products.",
           proposed_action: nil,
+          suggestions: ["How are my sales?", "Show my top products"],
         )
 
         post :create, params: valid_params, format: :json
 
         expect(response).to be_successful
-        expect(response.parsed_body).to eq("success" => true, "reply" => "You have 3 products.", "proposed_action" => nil, "objects" => [])
+        expect(response.parsed_body).to eq(
+          "success" => true,
+          "reply" => "You have 3 products.",
+          "proposed_action" => nil,
+          "objects" => [],
+          "suggestions" => ["How are my sales?", "Show my top products"],
+        )
       end
 
       it "rejects an empty message list" do

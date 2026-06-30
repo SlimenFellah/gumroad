@@ -111,9 +111,10 @@ class Ai::StoreAgentService
   end
 
   # @param messages [Array<Hash>] prior conversation, each { role: "user"|"assistant", content: String }
-  # @return [Hash] { reply: String, proposed_action: Hash|nil, objects: Array<Hash> }
+  # @return [Hash] { reply: String, proposed_action: Hash|nil, objects: Array<Hash>, suggestions: Array<String> }
   def respond(messages:)
     conversation = build_conversation(messages)
+    last_user_message = conversation.reverse.find { |m| m[:role] == "user" }&.dig(:content).to_s
     proposed_action = nil
     # Display objects collected from the read calls this turn, rendered inline as cards in the chat.
     @objects = []
@@ -128,13 +129,17 @@ class Ai::StoreAgentService
       )
 
       if result.tool_uses.blank?
-        return { reply: result.text.to_s.strip, proposed_action: proposed_action&.as_json, objects: deduped_objects }
+        reply = result.text.to_s.strip
+        suggestions = follow_up_suggestions(reply:, last_user_message:)
+        return { reply:, proposed_action: proposed_action&.as_json, objects: deduped_objects, suggestions: }
       end
 
       proposed_action = apply_tool_uses(text: result.text, tool_uses: result.tool_uses, conversation:, proposed_action:)
     end
 
-    { reply: tool_cap_reply(proposed_action), proposed_action: proposed_action&.as_json, objects: deduped_objects }
+    reply = tool_cap_reply(proposed_action)
+    suggestions = follow_up_suggestions(reply:, last_user_message:)
+    { reply:, proposed_action: proposed_action&.as_json, objects: deduped_objects, suggestions: }
   end
 
   # Streaming counterpart of #respond. Runs the same read/propose tool loop, but streams the final

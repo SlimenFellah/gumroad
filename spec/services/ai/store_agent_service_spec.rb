@@ -53,6 +53,31 @@ describe Ai::StoreAgentService do
       expect(result[:proposed_action]).to be_nil
     end
 
+    it "returns follow-up suggestions at the end of the turn" do
+      # Main agent reply, then the cheap follow-up suggestions call.
+      allow(client).to receive(:messages).and_return(
+        text_result("You have 3 products."),
+        text_result('["List my best sellers", "Show my sales this month"]'),
+      )
+
+      result = service.respond(messages: [{ role: "user", content: "How many products do I have?" }])
+
+      expect(result[:suggestions]).to eq(["List my best sellers", "Show my sales this month"])
+    end
+
+    it "returns an empty suggestions list when the follow-up call fails" do
+      call_count = 0
+      allow(client).to receive(:messages) do |_args|
+        call_count += 1
+        call_count == 1 ? text_result("You have 3 products.") : raise(Ai::AnthropicClient::Error, "timeout")
+      end
+
+      result = service.respond(messages: [{ role: "user", content: "How many products do I have?" }])
+
+      expect(result[:reply]).to eq("You have 3 products.")
+      expect(result[:suggestions]).to eq([])
+    end
+
     it "drops a leading assistant greeting so Anthropic gets a user-first conversation" do
       captured = nil
       allow(client).to receive(:messages) do |args|
@@ -72,9 +97,11 @@ describe Ai::StoreAgentService do
     end
 
     it "passes the system prompt and tools to the model on the first call" do
+      # Capture only the main agent call (which carries the tool schemas), not the cheap
+      # follow-up suggestions call that runs after the reply and has a different system prompt.
       captured = nil
       allow(client).to receive(:messages) do |args|
-        captured = args
+        captured = args if args[:tools].present?
         text_result("ok")
       end
 
@@ -99,7 +126,8 @@ describe Ai::StoreAgentService do
         result = service.respond(messages: [{ role: "user", content: "List my products" }])
 
         expect(result[:reply]).to eq("Your product Cool Ebook is $9.99.")
-        expect(client).to have_received(:messages).twice
+        # tool-use call + final reply call + follow-up suggestions call
+        expect(client).to have_received(:messages).exactly(3).times
         # The product is surfaced as a display object for the chat to render inline as a card.
         expect(result[:objects]).to include(include(type: "product", title: "Cool Ebook"))
       end
